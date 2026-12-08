@@ -773,12 +773,12 @@ const allowed=()=>me.adm?[...DT,'users']:me.tabs;
 function load(){if(!FB){KEYS.forEach(k=>{try{const v=localStorage.getItem('rady_'+k);if(v)S[k]=JSON.parse(v)}catch(e){}});migrate();ready=true;sync();return}
  firebase.initializeApp(FB);db=firebase.firestore();connect()}
 let COL=null,stop=null;
-function connect(){const key=localStorage.getItem('rady_key');if(stop){stop();stop=null}needAuth=!key;if(!key){ready=false;return render()}
- let first=true;COL=db.collection('vault').doc(key).collection('rady');
+function connect(){if(stop){stop();stop=null}
+ let first=true;COL=db.collection('rady');
  stop=COL.onSnapshot(q=>{if(q.metadata.fromCache&&q.empty)return;const D={};q.forEach(d=>D[d.id]=d.data());
   KEYS.forEach(k=>{if(!D[k])return;let t='';for(let i=0;i<D[k].n;i++)t+=(D[k+'_'+i]||{}).v||'';try{S[k]=JSON.parse(t)}catch(e){}});
   if(first||D.set){migrate();first=false}ready=true;sync();clr();if(!document.activeElement.matches('input'))render()},
-  e=>{if(e.code=='permission-denied'){localStorage.removeItem('rady_key');COL=null;me=null;ready=false;needAuth=true;render();toast('كلمة سر الشركة غير صحيحة')}else toast('تعذر الاتصال بقاعدة البيانات: '+e.message)})}
+  e=>toast('تعذر الاتصال بقاعدة البيانات، راجع Rules: '+e.message))}
 /* ===== الأسطول والمعدلات (حسب جيل المرسيدس من ملف الأسطول) ===== */
 const fl=p=>S.fleet.find(x=>pn(x.plate)==pn(p));
 const ser=f=>{const m=String(f&&f.series||'').toUpperCase().match(/MP\s*\d|MAN/);return m?m[0].replace(/\s/g,''):''};
