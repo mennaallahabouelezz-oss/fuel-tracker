@@ -728,7 +728,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div id="app"></div><div id="toast"></div>
 <div id="pm"><div class="bx"><h3 id="pm-t" style="margin:0 0 8px"></h3><div class="bar" style="margin-bottom:8px"><input id="pm-s" placeholder="ابحث عن منطقة أو مدينة لتقريب الخريطة" style="flex:1;padding:8px;border:1px solid #d9dce8;border-radius:8px"><button class="b s" onclick="pmSearch()">بحث</button></div><div id="pm-map"></div><div class="note" style="margin:8px 0">اضغط على الخريطة في مكان الشركة أو الموقع بالضبط (كبّر الخريطة للدقة). الإحداثيات المختارة: <b id="pm-c"></b></div><div class="bar" style="margin:0"><button class="b" onclick="pmSave()">حفظ المكان</button><button class="b g" onclick="pmDone(null)">إلغاء</button></div></div></div>
 <script>
-const FB=null; /* الصق هنا firebaseConfig من لوحة Firebase بدل null لتفعيل المشاركة بين المستخدمين */
+const FB={apiKey:"AIzaSyD8oUyM8Yggx59wPbm_GfboNSqHNBaf6hQ",authDomain:"rady-fuel-tracker.firebaseapp.com",projectId:"rady-fuel-tracker",storageBucket:"rady-fuel-tracker.firebasestorage.app",messagingSenderId:"1056894846042",appId:"1:1056894846042:web:e388866f644915658d0463"}; /* الصق هنا firebaseConfig من لوحة Firebase بدل null لتفعيل المشاركة بين المستخدمين */
 /* المستخدمون: كل مستخدم يحتفظ بكوده، والكل لديه صلاحية كاملة على كل التبويبات */
 const DT=['fleet','trips','oct','places','rep','th','act'],ALL={tabs:DT,entry:false,edit:true,del:true,exp:true};
 const DU={2001:{n:'م/منة',adm:true,...ALL},1988:{n:'م/نور',...ALL},55:{n:'فريق التشغيل',tabs:['trips'],entry:true,edit:true,del:false,exp:false}};
@@ -796,18 +796,18 @@ async function gmaps(a,b,A,B){const q=(x,c)=>c?{location:{latLng:{latitude:c[0],
 async function geo(q){try{const j=await(await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=eg&accept-language=ar&q='+encodeURIComponent(q))).json();if(j[0])return[+j[0].lat,+j[0].lon]}catch(e){}
  try{const j=await(await fetch('https://photon.komoot.io/api/?limit=1&bbox=24.7,22,36.9,31.7&q='+encodeURIComponent(q))).json(),f=j.features&&j.features[0];if(f)return[f.geometry.coordinates[1],f.geometry.coordinates[0]]}catch(e){}return null}
 async function resolve(x,ask){const p=plc(x);if(p)return p;
- const g=await geo(x);if(g)return g;
+ if(GOV[x])return GOV[x];if(!ask)return geo(x);
  if(ask){const c=await pickPlace(x);if(c)return c}
  return null}
 async function osrm(A,B){const r=await fetch(`https://router.project-osrm.org/route/v1/driving/${A[1]},${A[0]};${B[1]},${B[0]}?overview=false`);const j=await r.json();if(!j.routes||!j.routes[0])throw new Error('لا يوجد مسار');return{km:Math.round(j.routes[0].distance/100)/10,src:'OpenStreetMap (تقدير)'}}
 async function dist(a,b,ask){a=String(a||'').trim();b=String(b||'').trim();if(!a||!b)return null;if(a==b)return{km:0,src:'—'};
- S.set.dc=S.set.dc||{};const ck=a+'→'+b,c=S.set.dc[ck];if(c&&(c.src=='Google Maps'||!S.set.key))return c;
+ S.set.dc=S.set.dc||{};const ck=a+'→'+b+JSON.stringify([plc(a),plc(b)]),c=S.set.dc[ck];if(c&&(c.src=='Google Maps'||!S.set.key))return c;
  let res=null;
  if(S.set.key){try{res=await gmaps(a,b,plc(a),plc(b))}catch(e){toast('تعذر الحساب من Google Maps: '+e.message+' — سيتم استخدام الخريطة المجانية.')}}
  if(!res){const A=await resolve(a,ask);if(!plc(a))await sleep(1100);const B=await resolve(b,ask);if(A&&B){try{res=await osrm(A,B)}catch(e){}}}
  if(!res){const A=GOV[a],B=GOV[b];if(A&&B)return{km:Math.round(hav(A,B)*1.25*10)/10,src:'تقدير تقريبي (بين المحافظات)'}}
  if(res){S.set.dc[ck]=res;save('set')}return res}
-const mapUrl=r=>r.from&&r.to?'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(r.from)+'&destination='+encodeURIComponent(r.to):'';
+const mapUrl=r=>r.from&&r.to?'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+encodeURIComponent(String(plc(r.from)||r.from))+'&destination='+encodeURIComponent(String(plc(r.to)||r.to)):'';
 /* ===== الجداول ===== */
 function T(t,cols,rows,ro){return`<div class=tw><table><tr>${cols.map(c=>`<th>${c.h}</th>`).join('')}${ro?'':'<th></th>'}</tr>`+rows.map((r,i)=>`<tr class="${r._c||''}">${cols.map(c=>c.f?`<td class=c>${c.f(r,i)}</td>`:`<td><input data-t=${t} data-i=${i} data-k=${c.k} ${c.l?`list=${c.l}`:''} ${c.w?`style="width:${c.w}px"`:''} value="${esc(r[c.k])}"></td>`).join('')}${ro?'':`<td><button class="b g" data-del=${t} data-i=${i}>حذف</button></td>`}</tr>`).join('')+'</table></div>'}
 const P=(c,m)=>c==null?'':`<span class=${c}>${m}</span>`;
@@ -1046,7 +1046,7 @@ function addTiles(m){const E='https://server.arcgisonline.com/ArcGIS/rest/servic
 function pickPlace(name,o){return new Promise(res=>{if(typeof L=='undefined'){toast('الخريطة التفاعلية غير محملة');res(null);return}
  PMres=res;PMname=String(name||'').trim();PMsave=!(o&&o.save===false);$('#pm').style.display='flex';$('#pm-t').textContent='حدد موقع: '+(PMname||'المكان');$('#pm-s').value=PMname;
  if(!PMmap){PMmap=L.map('pm-map').setView([30.05,31.25],7);addTiles(PMmap);PMmap.on('click',e=>pmSet([e.latlng.lat,e.latlng.lng]))}
- const c=PMname?plc(PMname):null;setTimeout(()=>{PMmap.invalidateSize();pmSet(c);if(c)PMmap.setView(c,14)},60)})}
+ const c=PMname?plc(PMname):null;setTimeout(()=>{PMmap.invalidateSize();pmSet(c);if(c)PMmap.setView(c,14);else pmSearch()},60)})}
 function pmDone(c){$('#pm').style.display='none';const r=PMres;PMres=null;if(r)r(c)}
 function pmSave(){if(!PMc){toast('اضغط على الخريطة لتحديد الموقع أولًا');return}const c=PMc.map(x=>+x.toFixed(6));
  if(PMsave&&PMname){S.places=S.places||[];const k=hn(PMname),p=S.places.find(p=>hn(p.name)==k);if(p)p.coords=c.join(', ');else S.places.push({name:PMname,coords:c.join(', ')});save('places');S.set.dc={};save('set')}pmDone(c)}
