@@ -26,7 +26,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 </script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1b2a6b"><link rel="apple-touch-icon" href="icon-192.png"><style>#pm-map{direction:ltr}</style>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1b2a6b"><link rel="apple-touch-icon" href="icon-192.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="السولار"><style>#pm-map{direction:ltr}</style>
 <style>
 :root{--r:#d7191f;--n:#1b2a6b;--bg:#f3f4f8;--l:#d9dce8;--t:#1d2233}
 *{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:var(--bg);color:var(--t)}
@@ -1243,7 +1243,7 @@ function tripXC(full){
     {k:'o1',h:'عداد البداية',t:'k',g:r=>n(r.o1)},
     {k:'o2',h:'عداد النهاية',t:'k',g:r=>n(r.o2)}];
   const tail=[{k:'note',h:'ملاحظات',t:'s',w:1,g:r=>r.note||''},{k:'cancel',h:'الرحلة ملغاة؟',t:'b',g:r=>yn(r.cancel)}];
-  if(!full)return base.concat(actual,tail);
+  if(!full)return base.concat(actual[0],tail);
   const e=r=>ev(r);
   const mid=[
     {k:'gps',h:'المسافة النظرية GPS (كم)',t:'n',sum:1,g:r=>n(r.gps)},
@@ -1275,7 +1275,7 @@ function tripCtx(){
   const plt=sel.pl?String(TP.plate).trim():'كل اللوحات';
   const info={per,plt,by:me.n,date:fd(Date.now())};
   const fname='رحلات_راضي_ترانس_'+(sel.pl?sl(plt):'كل_اللوحات')+'_'+(sel.A==null&&sel.B==null?'كل_الفترات':`${sel.A!=null?sl(fd(sel.A)):'البداية'}_الى_${sel.B!=null?sl(fd(sel.B)):'النهاية'}`);
-  const st=tripStats(sel.L,full),kp=[['إجمالي المسافة الفعلية (كم)',st.act,1],['إجمالي السولار الفعلي (لتر)',st.ol,1],['عدد الرحلات',st.n,0],['عدد اللوحات',sel.groups.length,0],['رحلات ملغاة',st.c,0]];
+  const st=tripStats(sel.L,full),kp=[['إجمالي المسافة الفعلية (كم)',st.act,1],...(full?[['إجمالي السولار الفعلي (لتر)',st.ol,1]]:[]),['عدد الرحلات',st.n,0],['عدد اللوحات',sel.groups.length,0],['رحلات ملغاة',st.c,0]];
   if(full)kp.push(['مسافة GPS (كم)',st.gps,1],['السولار المعياري (لتر)',st.std,1]);
   return{full,sel,cols,info,fname,kp,st,grouped:TP.group=='1'}}
 
@@ -1310,7 +1310,7 @@ function tripDocHtml(ctx){const{full,sel,cols,info,fname,kp,grouped}=ctx,PW=full
   const tbl=(rows,s,lab)=>`<div class=tf><table class=t>${head}<tbody>${rows.map(row).join('')}${tot(s,lab)}</tbody></table></div>`;
   let body='';
   if(grouped){sel.groups.forEach(g=>{const s=tripStats(g.rows,full),f=full?fl(g.plate):null;
-    body+=`<section class=sec><div class=plh><div class=pn><small>رقم اللوحة</small> ${hh(g.plate)}</div><div class=pm>${f?hh(`${f.series||''} ${f.model||''}`.trim())+(rate(g.plate)?` · المعيار ${rate(g.plate)} ل/100كم`:''):''}</div><div class=ps><span>عدد الرحلات: ${s.n}</span>${s.c?`<span>ملغاة: ${s.c}</span>`:''}<span>المسافة الفعلية: ${f1(s.act)||0} كم</span><span>السولار الفعلي: ${f1(s.ol)||0} لتر</span></div></div>${tbl(g.rows,s,`إجمالي اللوحة ${hh(g.plate)} · ${s.n} رحلة`)}</section>`});
+    body+=`<section class=sec><div class=plh><div class=pn><small>رقم اللوحة</small> ${hh(g.plate)}</div><div class=pm>${f?hh(`${f.series||''} ${f.model||''}`.trim())+(rate(g.plate)?` · المعيار ${rate(g.plate)} ل/100كم`:''):''}</div><div class=ps><span>عدد الرحلات: ${s.n}</span>${s.c?`<span>ملغاة: ${s.c}</span>`:''}<span>المسافة الفعلية: ${f1(s.act)||0} كم</span>${full?`<span>السولار الفعلي: ${f1(s.ol)||0} لتر</span>`:''}</div></div>${tbl(g.rows,s,`إجمالي اللوحة ${hh(g.plate)} · ${s.n} رحلة`)}</section>`});
     if(sel.groups.length>1)body+=`<div class="tf gt" style="margin-top:6px"><table class=t>${head}<tbody>${tot(ctx.st,`الإجمالي العام · ${ctx.st.n} رحلة · ${sel.groups.length} لوحة`)}</tbody></table></div>`}
   else body=`<section class=sec>${tbl(sel.L,ctx.st,`الإجمالي · ${ctx.st.n} رحلة`)}</section>`;
   const css=`@page{size:${pg} landscape;margin:8mm 8mm 13mm}@page{@bottom-center{content:"Rady Trans  ·  صفحة " counter(page) " من " counter(pages);font:600 10px Cairo,Tahoma,sans-serif;color:#5b6177}}
@@ -1392,7 +1392,7 @@ async function buildTripWb(ctx){const{full,sel,cols,info,kp,st,grouped}=ctx,NC=c
   secs.forEach(g=>{const s=tripStats(g.rows,full);
     if(g.plate){const f=full?fl(g.plate):null;row(r,27);ws.mergeCells(r,1,r,NC);const b=ws.getCell(r,1);b.fill=fill(RED);
       const parts=[`رقم اللوحة: ${g.plate}`];if(f&&(f.series||f.model))parts.push(`${f.series||''} ${f.model||''}`.trim());if(f&&rate(g.plate))parts.push(`المعيار ${rate(g.plate)} ل/100كم`);
-      parts.push(`عدد الرحلات: ${s.n}`);if(s.c)parts.push(`ملغاة: ${s.c}`);parts.push(`المسافة الفعلية: ${f1(s.act)||0} كم`,`السولار الفعلي: ${f1(s.ol)||0} لتر`);
+      parts.push(`عدد الرحلات: ${s.n}`);if(s.c)parts.push(`ملغاة: ${s.c}`);parts.push(`المسافة الفعلية: ${f1(s.act)||0} كم`);if(full)parts.push(`السولار الفعلي: ${f1(s.ol)||0} لتر`);
       b.value=parts.join('   ·   ');b.font={name:FN,size:13,bold:true,color:{argb:WHITE}};b.alignment={horizontal:'center',vertical:'middle'};r++}
     row(r,36);cols.forEach((c,j)=>{const x=ws.getCell(r,j+1);x.value=c.h;x.font={name:FN,size:10,bold:true,color:{argb:WHITE}};x.fill=fill(NAVY);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border={top:thin,bottom:thin,left:{style:'thin',color:{argb:'FF31428F'}},right:{style:'thin',color:{argb:'FF31428F'}}}});r++;
     g.rows.forEach((t,i)=>{const cx=!!t.cancel;let lines=1;
@@ -1418,9 +1418,9 @@ async function buildTripWb(ctx){const{full,sel,cols,info,kp,st,grouped}=ctx,NC=c
   const phW=Math.round(136*597/335);ws.addImage(ph,{tl:anch(Math.max(140,totPx-phW-2),0),ext:{width:phW,height:136}});
   /* ورقة ملخص اللوحات */
   const s2=wb.addWorksheet('ملخص اللوحات',{views:[{rightToLeft:true,showGridLines:false,state:'frozen',ySplit:2}],properties:{tabColor:{argb:RED}},pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  const sc=full?[['رقم اللوحة','s'],['الجيل / الطراز','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['مسافة العداد (كم)','n'],['مسافة GPS (كم)','n'],['السولار المعياري (لتر)','n'],['السولار الفعلي المخصص (لتر)','n']]:[['رقم اللوحة','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['المسافة الفعلية (كم)','n'],['السولار الفعلي (لتر)','n']];
+  const sc=full?[['رقم اللوحة','s'],['الجيل / الطراز','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['مسافة العداد (كم)','n'],['مسافة GPS (كم)','n'],['السولار المعياري (لتر)','n'],['السولار الفعلي المخصص (لتر)','n']]:[['رقم اللوحة','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['المسافة الفعلية (كم)','n']];
   const srows=sel.groups.map(g=>{const s=tripStats(g.rows,full),ds=g.rows.map(t=>eff(t)).filter(x=>x!=null),f=full?fl(g.plate):null,d1=ds.length?fd(Math.min(...ds)):'',d2=ds.length?fd(Math.max(...ds)):'';
-    return full?[g.plate,f?`${f.series||''} ${f.model||''}`.trim():'',s.n,s.c,d1,d2,s.act,s.gps,s.std,s.ol]:[g.plate,s.n,s.c,d1,d2,s.act,s.ol]});
+    return full?[g.plate,f?`${f.series||''} ${f.model||''}`.trim():'',s.n,s.c,d1,d2,s.act,s.gps,s.std,s.ol]:[g.plate,s.n,s.c,d1,d2,s.act]});
   s2.columns=sc.map((c,j)=>({width:Math.max(11,Math.min(40,Math.max(wch(c[0])*1.1+3,...srows.map(x=>wch(c[1]=='n'?f1(x[j]):x[j])*1.12+3))))}));
   s2.mergeCells(1,1,1,sc.length);const t2=s2.getCell(1,1);t2.value='ملخص اللوحات · راضي ترانس';t2.fill=fill(NAVY);t2.font={name:FN,size:16,bold:true,color:{argb:WHITE}};t2.alignment={horizontal:'center',vertical:'middle'};s2.getRow(1).height=34;
   s2.getRow(2).height=30;sc.forEach((c,j)=>{const x=s2.getCell(2,j+1);x.value=c[0];x.fill=fill(RED);x.font={name:FN,size:10,bold:true,color:{argb:WHITE}};x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=bd});
@@ -1432,4 +1432,13 @@ async function buildTripWb(ctx){const{full,sel,cols,info,kp,st,grouped}=ctx,NC=c
 if(typeof XLSX!='undefined'){const wf=XLSX.writeFile;XLSX.writeFile=(...a)=>me&&me.exp?wf(...a):toast('التصدير غير مسموح لهذا المستخدم')}
 load();render();
 if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
+/* ===== زر تثبيت البرنامج على الموبايل ===== */
+(()=>{if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
+ const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);let ev=null;
+ const b=document.createElement('button');b.type='button';b.textContent='📲 تثبيت البرنامج';
+ b.style.cssText='display:none;position:fixed;left:12px;bottom:12px;z-index:9999;background:#1b2a6b;color:#fff;border:0;border-radius:24px;padding:10px 16px;font:600 14px Cairo,sans-serif;box-shadow:0 2px 8px #0005';
+ document.body.appendChild(b);if(ios)b.style.display='block';
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;b.style.display='block'});
+ addEventListener('appinstalled',()=>b.remove());
+ b.onclick=()=>{if(ev){ev.prompt();ev=null;b.style.display='none'}else alert('افتح الرابط في Safari، ثم اضغط زر المشاركة، ثم "إضافة إلى الشاشة الرئيسية"')};})();
 </script></body></html>
