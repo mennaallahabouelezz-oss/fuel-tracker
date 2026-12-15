@@ -884,12 +884,13 @@ const fst=(v,ref)=>{if(v==null||!ref)return null;const p=(v-ref)/ref*100,t=+S.se
 const fk=s=>!s?['','']:s.k==0?['ok','ضمن المعيار']:s.k>0?['x','أعلى من المعيار']:['lo','أقل من المعيار'];
 function cls(p){const a=Math.abs(p);return a>20?['x','تحقيق عاجل']:a>15?['x','تحقيق']:a>=10?['w','مراجعة']:a>=5?['w','مراقبة']:['ok','طبيعي']}
 /* ===== الرحلات ===== */
+const SB='ستاندباى',isSB=r=>!!r&&r.type===SB;
 const stat=r=>r.cancel?'ملغاة':(r.ed&&n(r.o2)!=null?'منتهية':'مفتوحة');
 const act=r=>n(r.o1)!=null&&n(r.o2)!=null?n(r.o2)-n(r.o1):null;
 let OV=null;
-function ovl(){if(OV)return OV;OV=new Set();const by=new Map();S.trips.forEach(t=>{const s=pd(t.sd);if(t.cancel||!t.plate||s==null)return;const k=pn(t.plate);(by.get(k)||by.set(k,[]).get(k)).push({t,s,e:pd(t.ed)??s})});
+function ovl(){if(OV)return OV;OV=new Set();const by=new Map();S.trips.forEach(t=>{const s=pd(t.sd);if(t.cancel||isSB(t)||!t.plate||s==null)return;const k=pn(t.plate);(by.get(k)||by.set(k,[]).get(k)).push({t,s,e:pd(t.ed)??s})});
  by.forEach(L=>{L.sort((a,b)=>a.s-b.s);let m=null;L.forEach(o=>{if(m&&o.s<=m.e){OV.add(o.t);OV.add(m.t)}if(!m||o.e>m.e)m=o})});return OV}
-function tripEval(r,E){const o={rt:rate(r.plate),g:n(r.gps),a:act(r)},tol=+S.set.tol||0;
+function tripEval(r,E){if(isSB(r))return{rt:rate(r.plate),g:null,a:act(r),sb:true};const o={rt:rate(r.plate),g:n(r.gps),a:act(r)},tol=+S.set.tol||0;
  if(o.g!=null&&o.a!=null&&o.a>0){o.dk=o.g-o.a;o.dp=o.dk/o.a*100;o.ok=Math.abs(o.dp)<=tol}
  o.std=o.g!=null&&o.rt?o.g*o.rt/100:null;
  const s=pd(r.sd);
@@ -906,7 +907,7 @@ const rStat=r=>{const o=ev(r);return o.rs?fk(o.rs)[1]:''};
 const rStatH=r=>{const o=ev(r);return o.rs?P(...fk(o.rs)):''};
 const info=r=>{const f=fl(r.plate);return f?`${f.series||''} ${f.model||''} · ${rate(r.plate)?rate(r.plate)+' ل/100كم':'<span class=w>حدد المعدل</span>'}`:(r.plate?'<span class=x>غير موجود بالأسطول</span>':'')};
 const infoX=r=>{const f=fl(r.plate);return f?`${f.series||''} ${f.model||''} · ${rate(r.plate)||''}`:''};
-function tripCols(){const c=[{h:'رقم الرحلة',k:'id',w:60},{h:'رقم اللوحة',k:'plate',l:'pl'},{h:'اسم السائق',k:'driver'},{h:'من (مكان البداية)',k:'from',l:'gv',w:150},{h:'إلى (مكان النهاية)',k:'to',l:'gv',w:150},
+function tripCols(){const c=[{h:'رقم الرحلة',k:'id',w:60},C('نوع الرحلة',r=>hh(r.type||'شغل'),r=>r.type||'شغل'),{h:'رقم اللوحة',k:'plate',l:'pl'},{h:'اسم السائق',k:'driver'},{h:'من (مكان البداية)',k:'from',l:'gv',w:150},{h:'إلى (مكان النهاية)',k:'to',l:'gv',w:150},
  {h:'ذهاب وعودة؟',f:(r,i)=>`<input type=checkbox style="width:auto" ${r.rt?'checked':''} data-t=trips data-i=${i} data-k=rt>`,x:r=>r.rt?'نعم':''},
  {h:'بداية الرحلة',k:'sd',w:90},{h:'نهاية الرحلة',k:'ed',w:90},{h:'عداد البداية',k:'o1'},{h:'عداد النهاية',k:'o2'},
  {h:'المسافة النظرية GPS (كم)',k:'gps',w:90},C('مصدر المسافة',r=>r.gsrc||'',r=>r.gsrc||''),
@@ -925,9 +926,9 @@ const DR={},PGN={},PGS={trips:6,oct:12,fleet:12,places:12};let FA=false;
 const dr=t=>DR[t]||(DR[t]={i:null,r:ENT[t].blank()});
 const newD=t=>{DR[t]=null;rr()};
 const ENT={
- trips:{h:'رحلة',blank:()=>({id:S.trips.reduce((m,r)=>Math.max(m,+r.id||0),0)+1,plate:'',driver:'',from:'',to:'',rt:false,sd:'',ed:'',o1:'',o2:'',gps:'',note:'',cancel:false}),
-  fields:[['id','رقم الرحلة'],['plate','رقم اللوحة','pl'],['driver','اسم السائق'],['from','من (مكان البداية)','gv'],['to','إلى (مكان النهاية)','gv'],['rt','ذهاب وعودة؟','chk'],['sd','بداية الرحلة','d'],['ed','نهاية الرحلة','d'],['o1','عداد البداية'],['o2','عداد النهاية'],['gps','المسافة النظرية (كم)'],['note','ملاحظات'],['cancel','رحلة ملغاة؟','chk']],
-  pv:r=>{const pins=`${['from','to'].map(k=>`<button class="b g sm" data-pick=${k}>📍 ${k=='from'?'موقع البداية':'موقع النهاية'}${r[k]&&plc(r[k])?' ✔':''} على الخريطة</button>`).join(' ')}${mapUrl(r)?` <a href="${mapUrl(r)}" target=_blank>فتح المسار</a>`:''}`;if(me.entry)return`<div class=bar style="margin-top:10px">${pins}</div>${o1Note(r)}`;const T2=S.trips.slice(),DD=dr('trips');if(DD.i==null)T2.push(r);else T2[DD.i]=r;const o=tripEval(r,engineFor(T2)),f=fl(r.plate);return`<div class=bar style="margin-top:10px">${pins}</div>${o1Note(r)}<div class=pv>${stb('بيانات العربية',f?`${hh(f.series)} · ${o.rt?o.rt+' ل/100كم':'<span class=w>بدون معيار</span>'}`:(r.plate?'<span class=x>غير موجودة بالأسطول</span>':''))}${stb('مصدر المسافة',(r.gsrc||'')+(mapUrl(r)?` <a href="${mapUrl(r)}" target=_blank>فتح الخريطة</a>`:''))}${stb('المسافة الفعلية (العداد)',o.a==null?'':f1(o.a)+' كم')}${stb('فرق المسافة',o.dk==null?'':`${f1(o.dk)} كم (${f1(o.dp)}%)`)}${stb('حالة المسافة',o.ok==null?'':o.ok?P('ok','✔ OK'):P('x','⚠ تنبيه ('+cls(o.dp)[1]+')'))}${stb('السولار المعياري',o.std==null?'':f1(o.std)+' لتر')}${stb('السولار الفعلي المخصص للرحلة',o.on===undefined?'':o.on?f1(o.ol)+' لتر · '+(MODE[o.win.mode]||''):P('w',o.why))}${stb('الفرق عن المعيار',o.q?`${f1(o.q.d)} لتر (${f1(o.q.p)}%) `+P(...fk(o.q)):'')}${stb('معدل أوكتين الفعلي',o.or==null?'':f1(o.or)+' ل/100كم '+(o.rs?P(...fk(o.rs)):''))}</div>`}},
+ trips:{h:'رحلة',blank:()=>({id:S.trips.reduce((m,r)=>Math.max(m,+r.id||0),0)+1,type:'شغل',plate:'',driver:'',from:'',to:'',rt:false,sd:'',ed:'',o1:'',o2:'',gps:'',note:'',cancel:false}),
+  fields:[['id','رقم الرحلة'],['type','نوع الرحلة','sel'],['plate','رقم اللوحة','pl'],['driver','اسم السائق'],['from','من (مكان البداية)','gv'],['to','إلى (مكان النهاية)','gv'],['rt','ذهاب وعودة؟','chk'],['sd','بداية الرحلة','d'],['ed','نهاية الرحلة','d'],['o1','عداد البداية'],['o2','عداد النهاية'],['gps','المسافة النظرية (كم)'],['note','ملاحظات'],['cancel','رحلة ملغاة؟','chk']],
+  pv:r=>{if(isSB(r))return`<div class=bar style="margin-top:10px"><button class="b g sm" data-pick=from>📍 موقع المكان${r.from&&plc(r.from)?' ✔':''} على الخريطة</button></div>${o1Note(r)}${o2Note(r)}<div class=note style="margin-top:6px">رحلة ستاندباى: لا تدخل في أي حسابات للسولار (المسافة أو المعياري أو الفعلي) لهذه اللوحة، وتظهر فقط في الطباعة والتصدير مع عدّها.</div>`;const pins=`${['from','to'].map(k=>`<button class="b g sm" data-pick=${k}>📍 ${k=='from'?'موقع البداية':'موقع النهاية'}${r[k]&&plc(r[k])?' ✔':''} على الخريطة</button>`).join(' ')}${mapUrl(r)?` <a href="${mapUrl(r)}" target=_blank>فتح المسار</a>`:''}`;if(me.entry)return`<div class=bar style="margin-top:10px">${pins}</div>${o1Note(r)}`;const T2=S.trips.slice(),DD=dr('trips');if(DD.i==null)T2.push(r);else T2[DD.i]=r;const o=tripEval(r,engineFor(T2)),f=fl(r.plate);return`<div class=bar style="margin-top:10px">${pins}</div>${o1Note(r)}<div class=pv>${stb('بيانات العربية',f?`${hh(f.series)} · ${o.rt?o.rt+' ل/100كم':'<span class=w>بدون معيار</span>'}`:(r.plate?'<span class=x>غير موجودة بالأسطول</span>':''))}${stb('مصدر المسافة',(r.gsrc||'')+(mapUrl(r)?` <a href="${mapUrl(r)}" target=_blank>فتح الخريطة</a>`:''))}${stb('المسافة الفعلية (العداد)',o.a==null?'':f1(o.a)+' كم')}${stb('فرق المسافة',o.dk==null?'':`${f1(o.dk)} كم (${f1(o.dp)}%)`)}${stb('حالة المسافة',o.ok==null?'':o.ok?P('ok','✔ OK'):P('x','⚠ تنبيه ('+cls(o.dp)[1]+')'))}${stb('السولار المعياري',o.std==null?'':f1(o.std)+' لتر')}${stb('السولار الفعلي المخصص للرحلة',o.on===undefined?'':o.on?f1(o.ol)+' لتر · '+(MODE[o.win.mode]||''):P('w',o.why))}${stb('الفرق عن المعيار',o.q?`${f1(o.q.d)} لتر (${f1(o.q.p)}%) `+P(...fk(o.q)):'')}${stb('معدل أوكتين الفعلي',o.or==null?'':f1(o.or)+' ل/100كم '+(o.rs?P(...fk(o.rs)):''))}</div>`}},
  oct:{h:'عملية أوكتين',blank:()=>({date:'',time:'',plate:'',code:'',driver:'',station:'',fuel:'ديزل',amount:'',liters:'',odo:'',dist:'',kmpl:'',note:'',full:true}),
   get fields(){return OC.map(([k,h])=>[k,h,k=='plate'?'pl':k=='date'?'d':'']).concat([['full','تعبئة كاملة؟','chk']])},
   pv:r=>{const f=fl(r.plate);return f?`<div class=pv>${stb('بيانات العربية',`${hh(f.series)} · ${rate(r.plate)||'بدون معيار'}`)}</div>`:''}},
@@ -939,14 +940,14 @@ const ENT={
 };
 function form(t){const E=ENT[t];let D=dr(t);
  if(t=='trips'){if(D.i!=null){D.i=S.trips.findIndex(x=>x.uid==D.r.uid);if(D.i<0){DR[t]=null;D=dr(t)}}if(D.i==null)D.r.id=S.trips.length+1}
- const r=D.r;return`<div class="card noprint"><h3>${D.i==null?'إضافة '+E.h+' جديدة':'تعديل '+E.h}</h3><div class=fg>${E.fields.map(([k,h,x])=>x=='chk'?`<label class=ck><input type=checkbox data-f=${k} ${r[k]?'checked':''}>${h}</label>`:`<label>${h}<input data-f=${k} ${x&&x!='d'?`list=${x}`:''} ${x=='d'?'placeholder="يوم/شهر/سنة"':''} ${t=='trips'&&k=='id'?'readonly':''} value="${esc(r[k])}">${x=='d'?`<button type=button class="b g sm" data-today="f:${k}">اليوم</button>`:''}</label>`).join('')}</div>${E.pv?E.pv(r):''}<div class=bar style="margin-top:10px">${E.extra||''}<button class=b onclick="saveD('${t}')">${D.i==null?'حفظ وإضافة':'حفظ التعديل'}</button>${D.i!=null?`<button class="b g" onclick="newD('${t}')">إلغاء التعديل</button>`:`<button class="b g" onclick="newD('${t}')">مسح الحقول</button>`}</div></div>`}
+ const r=D.r;return`<div class="card noprint"><h3>${D.i==null?'إضافة '+E.h+' جديدة':'تعديل '+E.h}</h3><div class=fg>${E.fields.filter(([k])=>!(t=='trips'&&isSB(r)&&['to','rt','gps'].includes(k))).map(([k,h,x])=>x=='sel'?`<label>${h}<select data-f=${k}><option value="شغل" ${r[k]!=SB?'selected':''}>شغل</option><option value="ستاندباى" ${r[k]==SB?'selected':''}>ستاندباى</option></select></label>`:x=='chk'?`<label class=ck><input type=checkbox data-f=${k} ${r[k]?'checked':''}>${h}</label>`:`<label>${t=='trips'&&isSB(r)&&k=='from'?'المكان (ستاندباى)':h}<input data-f=${k} ${x&&x!='d'?`list=${x}`:''} ${x=='d'?'placeholder="يوم/شهر/سنة"':''} ${t=='trips'&&k=='id'?'readonly':''} value="${esc(r[k])}">${x=='d'?`<button type=button class="b g sm" data-today="f:${k}">اليوم</button>`:''}</label>`).join('')}</div>${E.pv?E.pv(r):''}<div class=bar style="margin-top:10px">${E.extra||''}<button class=b onclick="saveD('${t}')">${D.i==null?'حفظ وإضافة':'حفظ التعديل'}</button>${D.i!=null?`<button class="b g" onclick="newD('${t}')">إلغاء التعديل</button>`:`<button class="b g" onclick="newD('${t}')">مسح الحقول</button>`}</div></div>`}
 let BUSY=false;
 async function saveD(t){const D=dr(t),r={...D.r};
  if(t=='places'){const c=pcoords(r.coords);if(!r.name||!c){toast('اكتب اسم المكان وإحداثيات صحيحة (مثال: 30.0444, 31.2357)');return}r.coords=c.join(', ')}
  if((t=='fleet'||t=='oct'||t=='trips')&&!String(r.plate||'').trim()){toast('رقم اللوحة مطلوب');return}
  if(t=='trips'){if(BUSY)return;BUSY=true;const isNew=D.i==null;r.uid=r.uid||uid();
   try{await txTrips(L=>{let i=L.findIndex(x=>x.uid==r.uid);if(!isNew&&i<0)throw new Error('هذه الرحلة حُذفت بواسطة مستخدم آخر');
-    const oldP=i>=0?L[i].plate:null;r.id=i<0?L.length+1:i+1;autoO1(r,i<0?null:i);const c={...r};if(i<0)L.push(c);else L[i]=c;
+    const oldP=i>=0?L[i].plate:null;r.id=i<0?L.length+1:i+1;autoO1(r,i<0?null:i);if(isSB(r)){r.to='';r.rt=false;r.gps='';r.g1=null;r.gsrc=''}syncSB(r);const c={...r};if(i<0)L.push(c);else L[i]=c;
     chainFix(c.plate);if(oldP&&pn(oldP)!=pn(c.plate))chainFix(oldP)});
    DR[t]=null;if(isNew)PGN.trips=1e9;toast('تم الحفظ ✔ رحلة رقم '+r.id);rr()}
   catch(e){toast('لم يتم الحفظ (تأكد من الإنترنت): '+e.message)}finally{BUSY=false}return}
@@ -956,10 +957,10 @@ function listOf(t){const q=hn(Q);let L=S[t].map((r,i)=>({r,i}));if(t=='oct')L.so
 function TT(t,cols,L){const pager1=pager(t,L.length),sz=PGS[t],pg=PGN[t],part=L.slice(pg*sz,pg*sz+sz);
  return pager1+`<div class=tw><table><tr>${cols.map(c=>`<th>${c.h}</th>`).join('')}<th></th></tr>`+part.map(({r,i})=>`<tr class="${t=='trips'&&!me.entry&&!r.cancel&&ev(r).ok===false?'al':''}">${cols.map(c=>`<td class=c>${c.f(r,i)}</td>`).join('')}<td class=c style="white-space:nowrap">${me.edit?`<button class="b s sm" data-edit=${t} data-i=${i}>تعديل</button> `:''}${me.del?`<button class="b g sm" data-del=${t} data-i=${i}>حذف</button>`:''}</td></tr>`).join('')+(part.length?'':`<tr><td class=c colspan=${cols.length+1}>لا توجد سجلات</td></tr>`)+'</table></div>'+pager1}
 const sbar=(t,exp)=>`<div class="bar noprint"><input id=q placeholder="بحث..." value="${esc(Q)}" oninput="Q=this.value;PGN['${t}']=0;clearTimeout(window._qt);window._qt=setTimeout(rr,300)">${exp&&me.exp?`<button class="b s" onclick="${exp}">تصدير Excel</button>`:''}</div>`;
-const tripTblCols=[C('#',r=>r.id),C('اللوحة',r=>hh(r.plate)),C('من ← إلى',r=>`${hh(r.from)||'—'} ← ${hh(r.to)||'—'}${r.rt?' (ذهاب وعودة)':''}`),C('بداية ← نهاية',r=>`${r.sd||''} ← ${r.ed||''}`),
+const tripTblCols=[C('#',r=>r.id),C('النوع',r=>isSB(r)?P('lo','ستاندباى'):'شغل',r=>r.type||'شغل'),C('اللوحة',r=>hh(r.plate)),C('من ← إلى',r=>isSB(r)?`📍 ${hh(r.from)||'—'}`:`${hh(r.from)||'—'} ← ${hh(r.to)||'—'}${r.rt?' (ذهاب وعودة)':''}`),C('بداية ← نهاية',r=>`${r.sd||''} ← ${r.ed||''}`),
  C('GPS (كم)',r=>f1(ev(r).g)+(r.gsrc?`<br><small>${hh(r.gsrc)}</small>`:'')),C('العداد (كم)',r=>f1(ev(r).a)),C('حالة المسافة',dStatH),C('المعياري (لتر)',r=>f1(ev(r).std)),
  C('الفعلي المخصص (لتر)',r=>{const o=ev(r);return o.on===undefined?'':f1(o.ol)+` <small>(${o.on})</small>`}),C('حالة الكمية',qStatH),C('حالة المعدل',rStatH),C('ملاحظة',r=>(r.cancel?P('w','ملغاة'):'')+(ovl().has(r)?P('w','تتداخل مع رحلة'):'')+hh(r.note))];
-const entryCols=()=>tripCols().filter(c=>['id','plate','driver','from','to','sd','ed','o1','o2','gps','note'].includes(c.k)||['ذهاب وعودة؟','ملغاة؟'].includes(c.h)).map(c=>{const k=c.k||(c.h=='ملغاة؟'?'cancel':'rt'),chk=k=='rt'||k=='cancel';return C(c.h.replace(' GPS',''),r=>chk?(r[k]?'نعم':''):hh(r[k]),r=>chk?(r[k]?'نعم':''):r[k]??'')});
+const entryCols=()=>tripCols().filter(c=>['id','plate','driver','from','to','sd','ed','o1','o2','gps','note'].includes(c.k)||['ذهاب وعودة؟','ملغاة؟','نوع الرحلة'].includes(c.h)).map(c=>{if(c.h=='نوع الرحلة')return c;const k=c.k||(c.h=='ملغاة؟'?'cancel':'rt'),chk=k=='rt'||k=='cancel';return C(c.h.replace(' GPS',''),r=>chk?(r[k]?'نعم':''):hh(r[k]),r=>chk?(r[k]?'نعم':''):r[k]??'')});
 function vTrips(){if(me.entry)return form('trips')+tripPrintCard()+sbar('trips',"xl('الرحلات',entryCols(),S.trips)")+TT('trips',entryCols(),listOf('trips'));const al=S.trips.filter(r=>!r.cancel&&ev(r).ok===false);
  return form('trips')+tripPrintCard()+(al.length?`<div class="card noprint" style="border-color:var(--r)"><b class=x>⚠ ${al.length} رحلة بها فرق مسافة أكبر من ±${S.set.tol}%</b> <button class="b g sm" onclick="FA=!FA;PGN.trips=0;rr()">${FA?'عرض كل الرحلات':'عرض التنبيهات فقط'}</button></div>`:'')+sbar('trips',"xl('الرحلات',tripCols(),S.trips)")+TT('trips',tripTblCols,listOf('trips'))}
 async function calcDist(r,force){if(!r.from||!r.to)return;if(!force&&r.gsrc=='يدوي')return;const d=await dist(r.from,r.to,true);if(!d){toast('تعذر حساب المسافة. حدد موقع المكانين على الخريطة (زر 📍 في نموذج الرحلة) أو اكتب المسافة يدويًا.');return}
@@ -1001,7 +1002,7 @@ async function upFleet(file){if(!file)return;try{const sh=await readSheets(file)
  S.fleet=out;save('fleet');const noR=out.filter(f=>!rate(f.plate)).length;toast(`تم استيراد ${out.length} مركبة من ملف الأسطول. (${out.length-noR} منها لها معيار استهلاك)`);rr()}
  catch(e){toast('تعذر قراءة ملف الأسطول: '+e.message)}}
 /* ===== حساب السولار النظري (مسافة GPS مقابل العداد) ===== */
-function vTh(){const rows=S.trips.filter(r=>!r.cancel&&n(r.gps)!=null&&act(r)>0);
+function vTh(){const rows=S.trips.filter(r=>!r.cancel&&!isSB(r)&&n(r.gps)!=null&&act(r)>0);
  const R_=r=>rate(r.plate),pc=r=>(n(r.gps)-act(r))/act(r)*100;
  const c=[C('رقم الرحلة',r=>r.id),C('اللوحة',r=>r.plate),C('معدل الاستهلاك',r=>R_(r)||'<span class=w>حدد المعدل</span>',R_),C('مسافة GPS',r=>f1(n(r.gps)),r=>r.gps),C('مسافة العداد',r=>f1(act(r)),act),
   C('السولار النظري من GPS',r=>f1(n(r.gps)*R_(r)/100),r=>n(r.gps)*R_(r)/100),C('السولار النظري من العداد',r=>f1(act(r)*R_(r)/100),r=>act(r)*R_(r)/100),
@@ -1016,7 +1017,7 @@ const oAgg=ws=>{let L=0,D=0;ws.forEach(w=>{const d=n(w.b.x.dist)>0?n(w.b.x.dist)
 function engineFor(trips){const wins=[],alloc=new Map(),pr=price();
  /* الفترة = بين صرفين متتاليين لنفس اللوحة. السولار الفعلي = كمية صرفة نهاية الفترة فقط (لا تُجمع صرفة البداية). */
  oi().forEach((F,k)=>{const plate=F[0].x.plate,rt=rate(plate);
-  const TR=trips.filter(t=>!t.cancel&&t.plate&&pn(t.plate)==k&&pd(t.sd)!=null);
+  const TR=trips.filter(t=>!t.cancel&&!isSB(t)&&t.plate&&pn(t.plate)==k&&pd(t.sd)!=null);
   for(let j=1;j<F.length;j++){const a=j-1,b=j,da=F[a].d,db=F[b].d,fs=[F[b]],fuel=F[b].l,oa=n(F[a].x.odo),ob=n(F[b].x.odo),dist=oa!=null&&ob!=null?ob-oa:null,al=[];
    if(dist==null)al.push('صرف بدون عداد: لا يمكن حساب المسافة الفعلية للفترة');else if(dist<=0)al.push('عداد الصرف الحالي أقل من أو يساوي السابق');
    const own=TR.filter(t=>{const d=pd(t.ed)??pd(t.sd);return d>da&&d<=db});let miss=0;
@@ -1042,7 +1043,7 @@ function alertsAll(){if(ALR)return ALR;const out=[],add=(type,plate,date,time,de
    if((S.fleet.length&&!fl(plate))||!String(x.driver||'').trim())add('صرف بدون ربط واضح بالعربية أو السائق',plate,x.date,x.time,det);
    if(f.l<small&&!sm.has(f.d)&&F.filter(o=>o.l<small&&Math.abs(o.d-f.d)<=864e5).length>=3){sm.add(f.d);add('صرفات صغيرة متكررة',plate,x.date,x.time,`3 صرفات أو أكثر أقل من ${small} لتر خلال يومين`)}})});
  const bad=new Map();
- S.trips.forEach(t=>{if(t.cancel||!t.plate)return;const o=ev(t),dm=o.a>0?o.a:o.g;if(dm!=null&&dm<shortKm)add('رحلة قصيرة جدًا',t.plate,t.sd,'',`رحلة ${t.id}: ${f1(dm)} كم`,t.id);if(o.ok===false){const k=pn(t.plate);bad.set(k,(bad.get(k)||[]).concat(t))}});
+ S.trips.forEach(t=>{if(t.cancel||isSB(t)||!t.plate)return;const o=ev(t),dm=o.a>0?o.a:o.g;if(dm!=null&&dm<shortKm)add('رحلة قصيرة جدًا',t.plate,t.sd,'',`رحلة ${t.id}: ${f1(dm)} كم`,t.id);if(o.ok===false){const k=pn(t.plate);bad.set(k,(bad.get(k)||[]).concat(t))}});
  bad.forEach(L=>{if(L.length>=3)add('فرق كبير ومتكرر بين GPS والعداد',L[0].plate,L[0].sd,'',`${L.length} رحلات: ${L.map(t=>t.id).join('، ')}`,'rep')});
  eng().wins.forEach(w=>w.al.forEach(m=>add('تنبيه حساب الفترة',w.plate,w.b.x.date,w.b.x.time,`${w.a.x.date} ← ${w.b.x.date}: ${m}`,m)));
  return ALR=out}
@@ -1065,15 +1066,15 @@ function actXl(){if(typeof XLSX=='undefined'){toast('مكتبة Excel غير م�
 function defMonth(){const t=S.trips.map(x=>pd(x.sd)).filter(x=>x!=null).sort((a,b)=>b-a)[0];const d=t!=null?new Date(t):new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
 function range(){if(R.from||R.to)return[R.from?pd(nd(R.from)):-Infinity,R.to?pd(nd(R.to)):Infinity];const m=String(R.month).match(/^(\d{4})-(\d{2})$/);if(!m)return[-Infinity,Infinity];return[new Date(+m[1],+m[2]-1,1).getTime(),new Date(+m[1],+m[2],0).getTime()]}
 function periodLabel(){if(R.from||R.to)return`من ${R.from?fd(pd(nd(R.from))):'البداية'} إلى ${R.to?fd(pd(nd(R.to))):'النهاية'}`;const m=String(R.month).match(/^(\d{4})-(\d{2})$/);return m?`شهر ${MN[+m[2]-1]} ${m[1]}`:'كل الفترات'}
-function repCalc(){const[A,B]=range(),pr=price(),pl=R.plate?pn(R.plate):'',by=new Map();
- S.trips.forEach(t=>{if(t.cancel||!t.plate)return;const s=pd(t.sd);if(s==null||s<A||s>B)return;const k=pn(t.plate);if(pl&&k!=pl)return;(by.get(k)||by.set(k,[]).get(k)).push(t)});
+function repCalc(){const[A,B]=range(),pr=price(),pl=R.plate?pn(R.plate):'',by=new Map(),sbc=new Map();
+ S.trips.forEach(t=>{if(t.cancel||!t.plate)return;const s=pd(t.sd);if(s==null||s<A||s>B)return;const k=pn(t.plate);if(pl&&k!=pl)return;if(isSB(t)){sbc.set(k,(sbc.get(k)||0)+1);return}(by.get(k)||by.set(k,[]).get(k)).push(t)});
  const sum=[],trips=[],octs=[];
  [...by.entries()].sort((x,y)=>x[0]<y[0]?-1:1).forEach(([k,L])=>{L.sort((a,b)=>a.id-b.id);
   const plate=L[0].plate,f=fl(plate),rt=rate(plate),first=Math.min(...L.map(t=>pd(t.sd))),last=Math.max(...L.map(t=>pd(t.ed)??pd(t.sd)));
   let sg=0,sa=0,miss=0,al=0,tt=0,ol=0,un=0,saA=0;const ws=new Set();
   L.forEach(t=>{const g=n(t.gps);if(g!=null)sg+=g;else miss++;const a=act(t);if(a>0)sa+=a;if(ev(t).ok===false)al++;const x=eng().alloc.get(t);if(x){tt+=x.tt;ol+=x.fin;ws.add(x.win);if(a>0)saA+=a}else un++});
   const has=ws.size>0,std=has?tt:null,q=has?fst(ol,tt):null,orate=has?oAgg(ws):null,rs=fst(orate,rt),on=[...ws].reduce((s,w)=>s+w.nf,0);
-  const notes=[];if(!rt)notes.push('لا يوجد معيار لهذه اللوحة');if(miss)notes.push(`${miss} رحلة بدون مسافة نظرية`);if(!has)notes.push('لا توجد عمليات صرف تغطي الرحلات');else if(un)notes.push(`${un} رحلة بدون فترة صرف محسوبة`);if(al)notes.push(`${al} رحلة بها تنبيه مسافة`);
+  const notes=[];if(sbc.get(k))notes.push(`${sbc.get(k)} رحلة ستاندباى (غير محسوبة في السولار)`);if(!rt)notes.push('لا يوجد معيار لهذه اللوحة');if(miss)notes.push(`${miss} رحلة بدون مسافة نظرية`);if(!has)notes.push('لا توجد عمليات صرف تغطي الرحلات');else if(un)notes.push(`${un} رحلة بدون فترة صرف محسوبة`);if(al)notes.push(`${al} رحلة بها تنبيه مسافة`);
   sum.push({p:plate,ser:f?ser(f):'',rt,nt:L.length,first,last,sg,sa,std,ol:has?ol:null,on,df:q?q.d:null,pc:q?q.p:null,cost:q?q.d*pr:null,q,orate,rs,notes:notes.join(' · ')});
   L.forEach(t=>trips.push(t));ws.forEach(w=>w.fills.forEach(o=>octs.push({p:plate,date:o.x.date,time:o.x.time,station:o.x.station,liters:o.l,amount:n(o.x.amount),odo:n(o.x.odo)})))});
  let tot=null;if(sum.length>1){const t={p:'الإجمالي',nt:0,sg:0,sa:0,std:0,ol:0,on:0,_c:'tot'};sum.forEach(s=>{t.nt+=s.nt;t.sg+=s.sg;t.sa+=s.sa;t.ol+=s.ol||0;t.on+=s.on;if(s.std!=null)t.std+=s.std});
@@ -1157,7 +1158,10 @@ document.addEventListener('change',async e=>{const t=e.target,d=t.dataset;
  if(!d.f)return;const D=dr(tab),r=D.r,k=d.f;let v=t.type=='checkbox'?t.checked:t.value;{const raw=v;if(['sd','ed','date'].includes(k)){v=nd(v);if(k=='ed'&&/^\s*\d{1,2}[\/\-. ]\d{1,2}\s*$/.test(dg(raw))&&r.sd&&pd(v)<pd(r.sd)){const m=v.split('/');v=`${m[0]}/${m[1]}/${+m[2]+1}`}}}r[k]=v;
  if(tab=='trips'){
   if(k=='o1')r.o1a=false;
+  if(k=='o2')r.o2a=false;
+  if(k=='type'){if(isSB(r)){r.to='';r.rt=false;r.gps='';r.g1=null;r.gsrc=''}else if(r.o2a){r.o2='';r.o2a=false}autoO1(r,D.i)}
   if((k=='plate'||k=='sd')&&autoO1(r,D.i)&&r.o1!=='')toast('تم أخذ عدّاد البداية تلقائيًا من نهاية الرحلة السابقة لهذه اللوحة: '+r.o1);
+  syncSB(r);
   if(k=='gps'){r.gsrc='يدوي';r.g1=null}
   if(k=='rt'&&r.g1!=null){r.gps=Math.round(r.g1*(r.rt?2:1)*10)/10;r.gsrc=String(r.gsrc||'').replace(' ×2','')+(r.rt?' ×2':'')}
   if(k=='plate'&&v&&S.fleet.length&&!fl(v))toast('رقم اللوحة غير موجود في ملف الأسطول. يرجى المراجعة.');
@@ -1191,10 +1195,14 @@ function prevOdo(plate,sd,id,skip){const k=pn(plate);if(!k)return null;const c=p
   return best}
 function autoO1(r,skip){if(!String(r.plate||'').trim())return false;const p=prevOdo(r.plate,r.sd,r.id,skip);if(p==null)return false;
   if(r.o1===''||r.o1==null||r.o1a){const ch=String(r.o1??'')!==String(p);r.o1=String(p);r.o1a=true;return ch}return false}
+/* ستاندباى: عدّاد النهاية = عدّاد البداية افتراضيًا ما لم يغيّره المستخدم */
+function syncSB(r){if(!isSB(r))return false;if(r.o1===''||r.o1==null)return false;if(r.o2===''||r.o2==null||r.o2a){const ch=String(r.o2)!==String(r.o1);r.o2=String(r.o1);r.o2a=true;return ch}return false}
 /* يعيد ضبط عدّاد البداية لكل رحلات اللوحة (التي أُخذت تلقائيًا أو الفارغة) حسب نهاية الرحلة التي قبلها */
 function chainFix(pl){const k=pn(pl);if(!k)return false;const L=S.trips.filter(t=>!t.cancel&&pn(t.plate)==k).sort(tcmp);let prev=null,dirty=false;
   L.forEach(t=>{if(prev!=null&&(t.o1===''||t.o1==null||t.o1a)){const v=String(prev);if(String(t.o1)!==v||!t.o1a){t.o1=v;t.o1a=true;dirty=true}}
+    if(syncSB(t))dirty=true;
     if(n(t.o2)!=null)prev=n(t.o2)});return dirty}
+const o2Note=r=>isSB(r)&&r.o2a&&r.o2!==''?'<div class=note style="margin-top:6px">✔ عدّاد النهاية = عدّاد البداية افتراضيًا للستاندباى (يمكنك تعديله يدويًا).</div>':'';
 const o1Note=r=>r.o1a&&r.o1!==''?'<div class=note style="margin-top:6px">✔ عدّاد البداية أُخذ تلقائيًا من عدّاد نهاية الرحلة السابقة لنفس اللوحة (يمكنك تعديله يدويًا).</div>':'';
 
 /* ===== طباعة وتصدير الرحلات: Excel + PDF ===== */
@@ -1233,9 +1241,10 @@ function tripXC(full){
   const base=[
     {k:'seq',h:'مسلسل اللوحة',t:'i',g:r=>seq.get(r)??''},
     {k:'id',h:'رقم الرحلة',t:'i',g:r=>n(r.id)??(r.id||'')},
+    {k:'type',h:'نوع الرحلة',t:'ty',g:r=>isSB(r)?SB:'شغل'},
     {k:'plate',h:'رقم اللوحة',t:'s',g:r=>String(r.plate||'').trim()},
     {k:'driver',h:'اسم السائق',t:'s',g:r=>r.driver||''},
-    {k:'from',h:'من (مكان البداية)',t:'s',g:r=>r.from||''},
+    {k:'from',h:'من (مكان البداية) / مكان الستاندباى',t:'s',g:r=>r.from||''},
     {k:'to',h:'إلى (مكان النهاية)',t:'s',g:r=>r.to||''},
     {k:'rt',h:'ذهاب وعودة؟',t:'b',g:r=>yn(r.rt)},
     {k:'sd',h:'بداية الرحلة',t:'d',g:r=>r.sd?nd(r.sd):''},
@@ -1264,7 +1273,7 @@ function tripXC(full){
     {k:'ov',h:'تداخل',t:'st',g:r=>ovl().has(r)?'تتداخل مع رحلة أخرى':''},
     {k:'stt',h:'الحالة',t:'st',g:r=>stat(r)}];
   return base.concat(mid,tail)}
-function tripStats(rows,full){const ok=rows.filter(t=>!t.cancel),s={n:ok.length,c:rows.length-ok.length,act:0,gps:0,std:0,ol:0};
+function tripStats(rows,full){const ok=rows.filter(t=>!t.cancel&&!isSB(t)),s={n:ok.length,sb:rows.filter(t=>!t.cancel&&isSB(t)).length,c:rows.filter(t=>t.cancel).length,act:0,gps:0,std:0,ol:0};
   ok.forEach(t=>{const o=ev(t);if(o.a>0)s.act+=o.a;const g=n(t.gps);if(g!=null)s.gps+=g;if(o.std!=null)s.std+=o.std;if(o.on&&o.ol!=null)s.ol+=o.ol});return s}
 function tripCtx(){
   if(TP.scope=='plate'&&!String(TP.plate).trim()){toast('اكتب رقم اللوحة أو اختر "كل اللوحات"');return null}
@@ -1275,7 +1284,7 @@ function tripCtx(){
   const plt=sel.pl?String(TP.plate).trim():'كل اللوحات';
   const info={per,plt,by:me.n,date:fd(Date.now())};
   const fname='رحلات_راضي_ترانس_'+(sel.pl?sl(plt):'كل_اللوحات')+'_'+(sel.A==null&&sel.B==null?'كل_الفترات':`${sel.A!=null?sl(fd(sel.A)):'البداية'}_الى_${sel.B!=null?sl(fd(sel.B)):'النهاية'}`);
-  const st=tripStats(sel.L,full),kp=[['إجمالي المسافة الفعلية (كم)',st.act,1],...(full?[['إجمالي السولار الفعلي (لتر)',st.ol,1]]:[]),['عدد الرحلات',st.n,0],['عدد اللوحات',sel.groups.length,0],['رحلات ملغاة',st.c,0]];
+  const st=tripStats(sel.L,full),kp=[['إجمالي المسافة الفعلية (كم)',st.act,1],...(full?[['إجمالي السولار الفعلي (لتر)',st.ol,1]]:[]),['عدد رحلات الشغل',st.n,0],['رحلات ستاندباى',st.sb,0],['عدد اللوحات',sel.groups.length,0],['رحلات ملغاة',st.c,0]];
   if(full)kp.push(['مسافة GPS (كم)',st.gps,1],['السولار المعياري (لتر)',st.std,1]);
   return{full,sel,cols,info,fname,kp,st,grouped:TP.group=='1'}}
 
@@ -1300,19 +1309,20 @@ const fmtC=(c,v)=>v==null||v===''?'':c.t=='n'?f1(v):c.t=='k'?(Math.round(v*100)/
 function cellH(c,v){
   if(c.t=='l')return v?`<a href="${hh(v).replace(/"/g,'&quot;')}" target=_blank>فتح</a>`:'';
   if(c.t=='b'){const on=v=='نعم';return on?`<span class="pp ${c.k=='cancel'?'x':'lo'}">نعم</span>`:'<span class=dim>لا</span>'}
+  if(c.t=='ty')return v==SB?'<span class="pp lo">ستاندباى</span>':hh(v);
   if(c.t=='st')return v?`<span class="pp ${stK(v)}">${hh(v)}</span>`:'';
   if(c.w)return`<div class=wr>${hh(fmtC(c,v))}</div>`;
   return hh(fmtC(c,v))}
 function tripDocHtml(ctx){const{full,sel,cols,info,fname,kp,grouped}=ctx,PW=full?1500:1040,pg=full?'A3':'A4';
   const fs=Math.max(0,cols.findIndex(c=>c.sum)),head=`<thead><tr>${cols.map(c=>`<th><div class=hw>${hh(c.h)}</div></th>`).join('')}</tr></thead>`;
-  const row=t=>`<tr class="${t.cancel?'cx':''}">${cols.map(c=>`<td class="${c.t=='s'&&!c.w?'':c.w?'al':''}">${cellH(c,c.g(t))}</td>`).join('')}</tr>`;
+  const row=t=>{const sb=isSB(t);return`<tr class="${t.cancel?'cx':sb?'sbr':''}">${cols.map(c=>sb&&c.k=='to'?'':`<td ${sb&&c.k=='from'?'colspan=2':''} class="${c.t=='s'&&!c.w?'':c.w?'al':''}">${sb&&c.k=='from'?'📍 ':''}${cellH(c,c.g(t))}</td>`).join('')}</tr>`};
   const tot=(s,lab)=>`<tr class=tt><td colspan="${fs}" class=lb>${lab}</td>${cols.slice(fs).map(c=>`<td>${c.sum?f1(s[c.k])||'0':''}</td>`).join('')}</tr>`;
   const tbl=(rows,s,lab)=>`<div class=tf><table class=t>${head}<tbody>${rows.map(row).join('')}${tot(s,lab)}</tbody></table></div>`;
   let body='';
   if(grouped){sel.groups.forEach(g=>{const s=tripStats(g.rows,full),f=full?fl(g.plate):null;
-    body+=`<section class=sec><div class=plh><div class=pn><small>رقم اللوحة</small> ${hh(g.plate)}</div><div class=pm>${f?hh(`${f.series||''} ${f.model||''}`.trim())+(rate(g.plate)?` · المعيار ${rate(g.plate)} ل/100كم`:''):''}</div><div class=ps><span>عدد الرحلات: ${s.n}</span>${s.c?`<span>ملغاة: ${s.c}</span>`:''}<span>المسافة الفعلية: ${f1(s.act)||0} كم</span>${full?`<span>السولار الفعلي: ${f1(s.ol)||0} لتر</span>`:''}</div></div>${tbl(g.rows,s,`إجمالي اللوحة ${hh(g.plate)} · ${s.n} رحلة`)}</section>`});
-    if(sel.groups.length>1)body+=`<div class="tf gt" style="margin-top:6px"><table class=t>${head}<tbody>${tot(ctx.st,`الإجمالي العام · ${ctx.st.n} رحلة · ${sel.groups.length} لوحة`)}</tbody></table></div>`}
-  else body=`<section class=sec>${tbl(sel.L,ctx.st,`الإجمالي · ${ctx.st.n} رحلة`)}</section>`;
+    body+=`<section class=sec><div class=plh><div class=pn><small>رقم اللوحة</small> ${hh(g.plate)}</div><div class=pm>${f?hh(`${f.series||''} ${f.model||''}`.trim())+(rate(g.plate)?` · المعيار ${rate(g.plate)} ل/100كم`:''):''}</div><div class=ps><span>رحلات الشغل: ${s.n}</span>${s.sb?`<span>رحلات ستاندباى: ${s.sb}</span>`:''}${s.c?`<span>ملغاة: ${s.c}</span>`:''}<span>المسافة الفعلية: ${f1(s.act)||0} كم</span>${full?`<span>السولار الفعلي: ${f1(s.ol)||0} لتر</span>`:''}</div></div>${tbl(g.rows,s,`إجمالي اللوحة ${hh(g.plate)} · ${s.n} رحلة شغل${s.sb?` · ${s.sb} ستاندباى`:''}`)}</section>`});
+    if(sel.groups.length>1)body+=`<div class="tf gt" style="margin-top:6px"><table class=t>${head}<tbody>${tot(ctx.st,`الإجمالي العام · ${ctx.st.n} رحلة شغل${ctx.st.sb?` · ${ctx.st.sb} ستاندباى`:''} · ${sel.groups.length} لوحة`)}</tbody></table></div>`}
+  else body=`<section class=sec>${tbl(sel.L,ctx.st,`الإجمالي · ${ctx.st.n} رحلة شغل${ctx.st.sb?` · ${ctx.st.sb} ستاندباى`:''}`)}</section>`;
   const css=`@page{size:${pg} landscape;margin:8mm 8mm 13mm}@page{@bottom-center{content:"Rady Trans  ·  صفحة " counter(page) " من " counter(pages);font:600 10px Cairo,Tahoma,sans-serif;color:#5b6177}}
 *{box-sizing:border-box}html,body{margin:0}body{font-family:Cairo,Tahoma,Arial,sans-serif;color:#1d2233;background:#e7e9f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .tb{position:sticky;top:0;z-index:9;background:#1b2a6b;color:#fff;padding:8px 16px;display:flex;gap:12px;align-items:center}.tb button{background:#d7191f;color:#fff;border:0;border-radius:8px;padding:8px 18px;font:700 14px Cairo,Tahoma,sans-serif;cursor:pointer}
@@ -1328,7 +1338,7 @@ function tripDocHtml(ctx){const{full,sel,cols,info,fname,kp,grouped}=ctx,PW=full
 .tf{overflow:visible}table.t{border-collapse:collapse;font-size:11px;white-space:nowrap}
 table.t th{background:#1b2a6b;color:#fff;padding:6px 4px;font-weight:700;border:1px solid #31428f;text-align:center;vertical-align:middle}.hw{max-width:82px;white-space:normal;line-height:1.25;margin:0 auto}
 table.t td{padding:4px 5px;border:1px solid #e3e5ef;text-align:center;vertical-align:middle}table.t td.al{text-align:right}.wr{max-width:200px;white-space:normal;line-height:1.35}
-table.t tbody tr:nth-child(even) td{background:#f6f7fb}table.t tr.cx td{background:#fdecec!important;color:#8a2a2a}table.t tr.tt td{background:#e3e6f3!important;font-weight:800;color:#1b2a6b;border-top:2px solid #1b2a6b}table.t td.lb{text-align:right}
+table.t tbody tr:nth-child(even) td{background:#f6f7fb}table.t tr.cx td{background:#fdecec!important;color:#8a2a2a}table.t tr.sbr td{background:#eaf1ff!important}table.t tr.tt td{background:#e3e6f3!important;font-weight:800;color:#1b2a6b;border-top:2px solid #1b2a6b}table.t td.lb{text-align:right}
 thead{display:table-header-group}.gt thead{visibility:collapse}tr{break-inside:avoid}
 .pp{display:inline-block;padding:1px 8px;border-radius:12px;font-weight:700;font-size:10.5px;white-space:normal;max-width:104px;line-height:1.3}.pp.ok{background:#e4f6ea;color:#117a3a}.pp.x{background:#fde4e5;color:#d7191f}.pp.w{background:#fff1d9;color:#a15f00}.pp.lo{background:#e3edfb;color:#1558b0}.pp.mu{background:#eceef3;color:#5b6177}.dim{color:#aab0c2}
 .fn{text-align:center;color:#6b7188;font-size:11px;margin:8px 0 6px}a{color:#1558b0;font-weight:700;text-decoration:none}
@@ -1338,7 +1348,7 @@ thead{display:table-header-group}.gt thead{visibility:collapse}tr{break-inside:a
 <div class=page><div class=hd><div class=lg><img src="${LOGO}"></div><div class=ht><h1>تقرير الرحلات</h1><div class=sub>راضي ترانس للنقل الثقيل وخدمات البترول</div><div class=tag>RADY TRANS · HEAVY TRANSPORTATION &amp; OIL SERVICES</div></div><div class=ph></div></div><div class=rs></div>
 <div class=inf><div><small>الفترة</small><b>${hh(info.per)}</b></div><div><small>اللوحة</small><b>${hh(info.plt)}</b></div><div><small>أُعد بواسطة</small><b>${hh(info.by)}</b></div><div><small>تاريخ الطباعة</small><b>${info.date}</b></div></div>
 <div class=kp>${kp.map(([h,v,d])=>`<div class="${h=='رحلات ملغاة'?'rd':h.startsWith('إجمالي')?'hi':''}"><b>${d?f1(v)||'0':v}</b><small>${hh(h)}</small></div>`).join('')}</div>
-${body}<div class=fn>راضي ترانس · Rady Trans — Heavy Transportation &amp; Oil Services · ${full?'تقرير تفصيلي':'بيانات الرحلات المُدخلة'}</div></div>
+${body}<div class=fn>راضي ترانس · Rady Trans — Heavy Transportation &amp; Oil Services · ${full?'تقرير تفصيلي':'بيانات الرحلات المُدخلة'} · المسافة والسولار للإجمالي تخص رحلات الشغل فقط (الستاندباى لا يدخل في الحسابات)</div></div>
 <script>(${tripLayout.toString()})(${PW})<\/script></body></html>`}
 function tripPdf(){const ctx=tripCtx();if(!ctx)return;const html=tripDocHtml(ctx);let w=null;try{w=window.open('','_blank')}catch(e){}
   if(w){w.document.open();w.document.write(html);w.document.close();toast('في نافذة الطباعة اختر "حفظ كـ PDF" ثم احفظ الملف.');return}
@@ -1392,24 +1402,26 @@ async function buildTripWb(ctx){const{full,sel,cols,info,kp,st,grouped}=ctx,NC=c
   secs.forEach(g=>{const s=tripStats(g.rows,full);
     if(g.plate){const f=full?fl(g.plate):null;row(r,27);ws.mergeCells(r,1,r,NC);const b=ws.getCell(r,1);b.fill=fill(RED);
       const parts=[`رقم اللوحة: ${g.plate}`];if(f&&(f.series||f.model))parts.push(`${f.series||''} ${f.model||''}`.trim());if(f&&rate(g.plate))parts.push(`المعيار ${rate(g.plate)} ل/100كم`);
-      parts.push(`عدد الرحلات: ${s.n}`);if(s.c)parts.push(`ملغاة: ${s.c}`);parts.push(`المسافة الفعلية: ${f1(s.act)||0} كم`);if(full)parts.push(`السولار الفعلي: ${f1(s.ol)||0} لتر`);
+      parts.push(`رحلات الشغل: ${s.n}`);if(s.sb)parts.push(`رحلات ستاندباى: ${s.sb}`);if(s.c)parts.push(`ملغاة: ${s.c}`);parts.push(`المسافة الفعلية: ${f1(s.act)||0} كم`);if(full)parts.push(`السولار الفعلي: ${f1(s.ol)||0} لتر`);
       b.value=parts.join('   ·   ');b.font={name:FN,size:13,bold:true,color:{argb:WHITE}};b.alignment={horizontal:'center',vertical:'middle'};r++}
     row(r,36);cols.forEach((c,j)=>{const x=ws.getCell(r,j+1);x.value=c.h;x.font={name:FN,size:10,bold:true,color:{argb:WHITE}};x.fill=fill(NAVY);x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border={top:thin,bottom:thin,left:{style:'thin',color:{argb:'FF31428F'}},right:{style:'thin',color:{argb:'FF31428F'}}}});r++;
     g.rows.forEach((t,i)=>{const cx=!!t.cancel;let lines=1;
       cols.forEach((c,j)=>{const x=ws.getCell(r,j+1),v=c.g(t);x.border=bd;x.alignment={horizontal:'center',vertical:'middle',wrapText:!!c.w};
-        x.fill=fill(cx?'FFFDECEC':i%2?'FFF6F7FB':WHITE);x.font={name:FN,size:10,color:{argb:cx?'FF8A2A2A':'FF1D2233'}};
+        x.fill=fill(cx?'FFFDECEC':isSB(t)?'FFEAF1FF':i%2?'FFF6F7FB':WHITE);x.font={name:FN,size:10,color:{argb:cx?'FF8A2A2A':'FF1D2233'}};
         if(c.t=='d'){const d=dateVal(v);if(d){x.value=d;x.numFmt='d/m/yyyy'}}
         else if(c.t=='n'||c.t=='k'||c.t=='i'){if(v!=null&&v!==''&&isFinite(+v)){x.value=c.t=='n'?Math.round(+v*100)/100:+v;x.numFmt=c.t=='n'?'#,##0.0':c.t=='k'?(Number.isInteger(+v)?'#,##0':'#,##0.0'):'0'}}
         else if(c.t=='l'){if(v){x.value={text:'فتح',hyperlink:v};x.font={name:FN,size:10,bold:true,underline:true,color:{argb:'FF1558B0'}}}}
         else{x.value=v==null?'':String(v);
           if(c.t=='st'&&v){const k=stK(v);x.font={name:FN,size:10,bold:true,color:{argb:{ok:'FF117A3A',x:RED,w:'FFA15F00',lo:'FF1558B0',mu:'FF5B6177'}[k]||'FF1D2233'}}}
+          if(c.t=='ty'&&v==SB)x.font={name:FN,size:10,bold:true,color:{argb:'FF1558B0'}};
           if(c.t=='b'&&v=='نعم')x.font={name:FN,size:10,bold:true,color:{argb:c.k=='cancel'?RED:'FF1558B0'}};
           if(c.t=='b'&&v=='لا'&&!cx)x.font={name:FN,size:10,color:{argb:'FFAAB0C2'}}}
         if(c.w&&v)lines=Math.max(lines,Math.ceil(wch(v)*1.12/W[j]))});
+      if(isSB(t)){const jf=cols.findIndex(c=>c.k=='from'),jt=cols.findIndex(c=>c.k=='to');if(jf>=0&&jt==jf+1){ws.mergeCells(r,jf+1,r,jt+1);ws.getCell(r,jf+1).alignment={horizontal:'center',vertical:'middle'}}}
       row(r,Math.max(21,lines*15+6));r++});
-    sumRow(s,g.plate?`إجمالي اللوحة ${g.plate} · ${s.n} رحلة`:`الإجمالي · ${s.n} رحلة`);
+    sumRow(s,(g.plate?`إجمالي اللوحة ${g.plate} · ${s.n} رحلة شغل`:`الإجمالي · ${s.n} رحلة شغل`)+(s.sb?` · ${s.sb} ستاندباى`:''));
     row(r,12);r++});
-  if(grouped&&sel.groups.length>1)sumRow(st,`الإجمالي العام · ${st.n} رحلة · ${sel.groups.length} لوحة`);
+  if(grouped&&sel.groups.length>1)sumRow(st,`الإجمالي العام · ${st.n} رحلة شغل${st.sb?` · ${st.sb} ستاندباى`:''} · ${sel.groups.length} لوحة`);
   row(r+1,22);ws.mergeCells(r+1,1,r+1,NC);const ft=ws.getCell(r+1,1);ft.value='راضي ترانس · Rady Trans — Heavy Transportation & Oil Services';ft.font={name:FN,size:10,bold:true,color:{argb:'FF6B7188'}};ft.alignment={horizontal:'center',vertical:'middle'};
   /* صور الغلاف (بعد تحديد الأعمدة والصفوف) */
   const E=9525,anch=(px,py)=>{let a=0,j=0;for(;j<NC-1;j++){if(px<a+colPx[j])break;a+=colPx[j]}return{nativeCol:j,nativeColOff:Math.max(0,Math.round((px-a)*E)),nativeRow:0,nativeRowOff:Math.round(py*E)}};
@@ -1418,9 +1430,9 @@ async function buildTripWb(ctx){const{full,sel,cols,info,kp,st,grouped}=ctx,NC=c
   const phW=Math.round(136*597/335);ws.addImage(ph,{tl:anch(Math.max(140,totPx-phW-2),0),ext:{width:phW,height:136}});
   /* ورقة ملخص اللوحات */
   const s2=wb.addWorksheet('ملخص اللوحات',{views:[{rightToLeft:true,showGridLines:false,state:'frozen',ySplit:2}],properties:{tabColor:{argb:RED}},pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  const sc=full?[['رقم اللوحة','s'],['الجيل / الطراز','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['مسافة العداد (كم)','n'],['مسافة GPS (كم)','n'],['السولار المعياري (لتر)','n'],['السولار الفعلي المخصص (لتر)','n']]:[['رقم اللوحة','s'],['عدد الرحلات','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['المسافة الفعلية (كم)','n']];
+  const sc=full?[['رقم اللوحة','s'],['الجيل / الطراز','s'],['رحلات الشغل','i'],['رحلات ستاندباى','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['مسافة العداد (كم)','n'],['مسافة GPS (كم)','n'],['السولار المعياري (لتر)','n'],['السولار الفعلي المخصص (لتر)','n']]:[['رقم اللوحة','s'],['رحلات الشغل','i'],['رحلات ستاندباى','i'],['ملغاة','i'],['أول بداية','d'],['آخر بداية','d'],['المسافة الفعلية (كم)','n']];
   const srows=sel.groups.map(g=>{const s=tripStats(g.rows,full),ds=g.rows.map(t=>eff(t)).filter(x=>x!=null),f=full?fl(g.plate):null,d1=ds.length?fd(Math.min(...ds)):'',d2=ds.length?fd(Math.max(...ds)):'';
-    return full?[g.plate,f?`${f.series||''} ${f.model||''}`.trim():'',s.n,s.c,d1,d2,s.act,s.gps,s.std,s.ol]:[g.plate,s.n,s.c,d1,d2,s.act]});
+    return full?[g.plate,f?`${f.series||''} ${f.model||''}`.trim():'',s.n,s.sb,s.c,d1,d2,s.act,s.gps,s.std,s.ol]:[g.plate,s.n,s.sb,s.c,d1,d2,s.act]});
   s2.columns=sc.map((c,j)=>({width:Math.max(11,Math.min(40,Math.max(wch(c[0])*1.1+3,...srows.map(x=>wch(c[1]=='n'?f1(x[j]):x[j])*1.12+3))))}));
   s2.mergeCells(1,1,1,sc.length);const t2=s2.getCell(1,1);t2.value='ملخص اللوحات · راضي ترانس';t2.fill=fill(NAVY);t2.font={name:FN,size:16,bold:true,color:{argb:WHITE}};t2.alignment={horizontal:'center',vertical:'middle'};s2.getRow(1).height=34;
   s2.getRow(2).height=30;sc.forEach((c,j)=>{const x=s2.getCell(2,j+1);x.value=c[0];x.fill=fill(RED);x.font={name:FN,size:10,bold:true,color:{argb:WHITE}};x.alignment={horizontal:'center',vertical:'middle',wrapText:true};x.border=bd});
